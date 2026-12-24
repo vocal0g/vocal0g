@@ -5,7 +5,7 @@ const native=/^(capacitor|ionic):$/.test(location.protocol)||!!self.Capacitor?.i
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const app=native||navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 /* on iPhone and iPad the browser and the installed app keep separate records, so the browser only shows how to install */
-self.vocKur=IOS&&!app;self.vocApp=app;self.vocSurum=5;
+self.vocKur=IOS&&!app;self.vocApp=app;self.vocSurum=6;
 
 let D=null;
 const open=()=>D||(D=new Promise((ok,no)=>{

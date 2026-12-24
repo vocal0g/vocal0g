@@ -82,7 +82,13 @@ self.claude={use:async n=>{
   if(n==='downloads')return downloads;
   return null;
 }};
-if(!native&&'serviceWorker'in navigator&&isSecureContext)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+/* a new version is fetched quietly; the person decides when to switch to it */
+if(!native&&'serviceWorker'in navigator&&isSecureContext){
+  const sw=navigator.serviceWorker,had=!!sw.controller;let reg=null,at=0;
+  addEventListener('load',()=>sw.register('sw.js').then(r=>{reg=r;at=Date.now()}).catch(()=>{}));
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&reg&&Date.now()-at>6e5){at=Date.now();reg.update().catch(()=>{})}});
+  sw.addEventListener('controllerchange',()=>{if(!had||document.getElementById('yeni')||self.vocKur)return;const d=document.createElement('div'),b=document.createElement('button');d.id='yeni';d.setAttribute('role','status');d.textContent='Vocalog’un yeni hali hazır.';b.type='button';b.textContent='Yenile';b.onclick=()=>location.reload();d.append(b);document.body.append(d)});
+}
 })();
 /* in the iPhone browser: how to put Vocalog on the home screen */
 if(self.vocKur){

@@ -534,6 +534,11 @@ body.duz .tabc .hrow>h3,body.duz .tabc>h3:not(.wk),body.duz .tabc .cols>div>h3{b
 .plr{border-top:1px solid var(--line);padding:9px 0 11px}.plr .row{gap:8px;flex-wrap:nowrap}.plr .wpill{white-space:nowrap}.plx{display:flex;flex-wrap:wrap;gap:6px;margin-top:3px}.plx .pill{background:var(--h);color:var(--c);border-color:transparent;min-height:0;padding:4px 11px;font-weight:500}
 .exr .nmh{min-width:0;overflow-wrap:anywhere}
 .ldup{border:1px solid var(--l2);border-radius:12px;padding:10px 12px;margin:0 0 12px;background:var(--zh);color:var(--ink);line-height:1.4}.ldup .btn{margin-top:6px;background:#fff}
+button.rt{border:1px solid transparent;font-family:inherit;cursor:pointer;min-height:40px;padding:4px 14px}
+button.rt.x{background:#fff;border:1.5px solid var(--red);color:var(--red);min-height:44px}
+.hl2>b{font-weight:500;color:var(--mute);flex-basis:100%;font-size:14.5px}
+#hm-i .btn{display:flex;margin-top:8px}
+.sd .rt{flex:none}
 </style>
 <style id="ust"></style>
 <style>.yh{margin-top:18px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-color:var(--v2,#7a0e32)}.yh p{margin:0;flex:1 1 200px}
@@ -549,6 +554,8 @@ body.kur>*:not(#kur){display:none!important}
 #kur li{counter-increment:a;display:grid;grid-template-columns:36px 1fr;gap:12px;align-items:center;background:#fff;color:#24121a;border-radius:16px;padding:14px 16px;margin-bottom:10px;line-height:1.45}
 #kur li::before{content:counter(a);width:36px;height:36px;border-radius:50%;background:#7a0e32;color:#fff;display:grid;place-items:center;font-weight:600}
 #kur svg{width:22px;height:22px;vertical-align:-5px;fill:none;stroke:#7a0e32;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#yeni{position:fixed;z-index:40;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top,0px));margin:auto;max-width:460px;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fff;color:#24121a;border-radius:14px;padding:8px 8px 8px 16px;box-shadow:0 8px 28px rgba(40,5,20,.35)}
+#yeni button{min-height:44px;padding:0 18px;border:0;border-radius:12px;background:var(--red,#7a0e32);color:#fff;font:inherit;font-weight:500}
 </style>
 </head>
 <body>
@@ -740,7 +747,7 @@ function exHist(st){
     if(!e.name&&!e.xid)return;
     const lib=libOf(e),k=lib?lib.id:'n:'+lc(e.name);
     const h=H[k]||(H[k]={k,name:lib?.name||e.name,lib,items:[]});
-    h.items.push({d:l.date,w:wNo(l.date,ws),r:e.r||'',note:e.note||''});
+    h.items.push({l:l.id,d:l.date,w:wNo(l.date,ws),r:e.r||'',note:e.note||''});
   }));
   Object.values(H).forEach(h=>{h.rated=h.items.filter(i=>i.r);h.first=h.rated[0]?.r||'';h.last=h.rated[h.rated.length-1]?.r||''});
   return H;
@@ -1406,19 +1413,36 @@ const exPorte=x=>{const pg=pagesOf('ex-'+x.id);return exStave(x,1)+(pg.length?`<
   +`<div class="xb">${hasNt(x)?`<button type="button" class="btn sm" data-act="dinle" data-id="${esc(x.id)}">${ic('play')}Dinle</button>`:''}<button type="button" class="btn sm" data-act="nota" data-id="${esc(x.id)}">${ic('note')}${hasNt(x)?'Porteyi düzenle':'Porteye yaz'}</button><button type="button" class="btn sm" data-act="exKalem" data-id="${esc(x.id)}">${ic('pen')}Kalemle yaz</button></div>`};
 
 /* ---------- porte: sound ---------- */
-let AU=null,PLY=null;
+/* "Dinle" is made into a real sound file and played like a video: on iPhone this is heard even with the silent switch on */
+let AU=null,PLY=null,AE=null;
+const loud=()=>{try{if(navigator.audioSession&&navigator.audioSession.type!=='playback')navigator.audioSession.type='playback'}catch(e){}};
 function tone(m,t,len){
-  const f=440*2**((m-69)/12),g=AU.createGain();g.connect(AU.destination);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.26,t+.015);g.gain.exponentialRampToValueAtTime(.1,t+Math.min(len*.6,.7));g.gain.setTargetAtTime(0,t+len,.045);
+  const f=440*2**((m-69)/12),g=AU.createGain();g.connect(AU.destination);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.42,t+.015);g.gain.exponentialRampToValueAtTime(.16,t+Math.min(len*.6,.7));g.gain.setTargetAtTime(0,t+len,.045);
   [[1,'triangle',1],[2,'sine',.28],[3,'sine',.1]].forEach(([k,w,v])=>{const o=AU.createOscillator(),q=AU.createGain();o.type=w;o.frequency.value=f*k;q.gain.value=v;o.connect(q);q.connect(g);o.start(t);o.stop(t+len+.4)});return g;
 }
-const audio=()=>{try{AU=AU||new(self.AudioContext||self.webkitAudioContext)();if(AU.state!=='running')AU.resume();return AU}catch(e){return null}};
+const audio=()=>{try{loud();if(AU&&AU.state==='closed')AU=null;AU=AU||new(self.AudioContext||self.webkitAudioContext)();if(AU.state!=='running')AU.resume().catch(()=>{});return AU}catch(e){return null}};
+function wav(T,dur){
+  const R=22050,n=Math.ceil(dur*R),x=new Float32Array(n),W=2*Math.PI;
+  for(const[m,t,len]of T){const f=440*2**((m-69)/12)/R,a=Math.round(t*R),d=Math.min(len*.6,.7),z=Math.min(n-a,Math.round((len+.3)*R)),k1=Math.log(.38)/Math.max(d-.015,.01);
+    for(let i=0;i<z;i++){const s=i/R;let e=s<.015?s/.015:s<d?Math.exp(k1*(s-.015)):.38;if(s>len)e*=Math.exp((len-s)/.045);const p=f*i%1;x[a+i]+=e*(1-4*Math.abs(p-.5)+.28*Math.sin(W*2*f*i)+.1*Math.sin(W*3*f*i))}}
+  let mx=0;for(let i=0;i<n;i++){const v=Math.abs(x[i]);if(v>mx)mx=v}const g=mx?29500/mx:0,b=new ArrayBuffer(44+n*2),v=new DataView(b),s=(o,q)=>{for(let i=0;i<q.length;i++)v.setUint8(o+i,q.charCodeAt(i))};
+  s(0,'RIFF');v.setUint32(4,36+n*2,true);s(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,R,true);v.setUint32(28,R*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);s(36,'data');v.setUint32(40,n*2,true);
+  new Int16Array(b,44).set(x.map(q=>q*g));return new Blob([b],{type:'audio/wav'});
+}
 const midi=(i,al,c)=>{const a=i.a||al[i.p]||'';return 12*(Math.floor(i.p/7)+1)+[0,2,4,5,7,9,11][i.p%7]+(a==='sh'?1:a==='fl'?-1:0)-(c==='sol8'?12:0)};
-function stopPlay(){if(!PLY)return;PLY.t.forEach(clearTimeout);PLY.g.forEach(g=>{try{g.gain.cancelScheduledValues(0);g.gain.setTargetAtTime(0,AU.currentTime,.02)}catch(e){}});document.querySelectorAll('.pl').forEach(e=>e.classList.remove('pl'));const f=PLY.end;PLY=null;f?.()}
+function stopPlay(){if(!PLY)return;PLY.t.forEach(clearTimeout);PLY.g.forEach(g=>{try{g.gain.cancelScheduledValues(0);g.gain.setTargetAtTime(0,AU.currentTime,.02)}catch(e){}});if(AE)try{AE.pause()}catch(e){}if(PLY.u)URL.revokeObjectURL(PLY.u);document.querySelectorAll('.pl').forEach(e=>e.classList.remove('pl'));const f=PLY.end;PLY=null;f?.()}
 function play(nt,root,end){
-  stopPlay();if(!audio())return toast('Bu cihazda ses çalınamıyor.');const T0=AU.currentTime+.12,q=60/nt.v;let t=0,al={};PLY={t:[],g:[],end};const me=PLY;
-  nt.n.forEach((i,k)=>{if(i.k==='b'){al={};return}const L=beats(i)*q;if(i.k==='n'){if(i.a)al[i.p]=i.a;me.g.push(tone(midi(i,al,nt.c),T0+t,L*(i.s?.4:i.l?1.02:.9)))}
-    me.t.push(setTimeout(()=>{root()?.querySelectorAll('.pl').forEach(e=>e.classList.remove('pl'));root()?.querySelector(`g[data-i="${k}"]`)?.classList.add('pl')},(t+.12)*1000));t+=L});
-  me.t.push(setTimeout(()=>{if(PLY===me)stopPlay()},(t+.3)*1000));
+  stopPlay();const q=60/nt.v,T=[],M=[];let t=.08,al={};
+  nt.n.forEach((i,k)=>{if(i.k==='b'){al={};return}const L=beats(i)*q;if(i.k==='n'){if(i.a)al[i.p]=i.a;T.push([midi(i,al,nt.c),t,L*(i.s?.4:i.l?1.02:.9)])}M.push([k,t]);t+=L});
+  const me=PLY={t:[],g:[],end,u:''};
+  /* the lit note follows the sound, so it starts when the sound really starts */
+  const light=()=>{if(PLY!==me||me.on)return;me.on=1;for(const[k,s]of M)me.t.push(setTimeout(()=>{root()?.querySelectorAll('.pl').forEach(e=>e.classList.remove('pl'));root()?.querySelector(`g[data-i="${k}"]`)?.classList.add('pl')},s*1000));me.t.push(setTimeout(()=>{if(PLY===me)stopPlay()},(t+.3)*1000))};
+  const old=()=>{if(PLY!==me||me.on)return;if(!audio()){stopPlay();return toast('Bu cihazda ses çalınamıyor.')}const T0=AU.currentTime+.04;T.forEach(([m,s,l])=>me.g.push(tone(m,T0+s,l)));light()};
+  loud();
+  try{
+    AE=AE||new Audio();AE.preload='auto';AE.src=me.u=URL.createObjectURL(wav(T,t+.35));AE.onplaying=light;
+    const r=AE.play();if(r)r.then(light,e=>{if(e?.name!=='AbortError'||PLY===me)old()});
+  }catch(e){old()}
 }
 
 /* ---------- porte: writing ---------- */
@@ -1452,6 +1476,8 @@ const nCopy=()=>JSON.parse(JSON.stringify(N.nt));
 function nSave(){const x=S.ex[N.id];if(!x)return;x.nt=nCopy();put('exercises',N.id,{nt:nCopy()},null,700)}
 function nDo(f){stopPlay();const was=nCopy();f();N.un.push(was);if(N.un.length>80)N.un.shift();nSave();nDraw()}
 const nName=p=>`${NN[p%7]} <span style="font-weight:400;opacity:.85">${LL[p%7]}${Math.floor(p/7)}</span>`;
+/* the phone only opens sound from a finished tap */
+for(const n of['pointerup','touchend','click'])ndlg.addEventListener(n,()=>{if(!AU||AU.state!=='running')audio()},true);
 const nHear=i=>{if(i.k==='n'&&audio())tone(midi(i,{},N.nt.c),AU.currentTime+.01,.32)};
 const nClamp=p=>Math.max(N.L.base-9,Math.min(N.L.base+17,p));
 ndlg.addEventListener('pointerdown',e=>{
@@ -1649,7 +1675,7 @@ const hi=r=>`<svg viewBox="0 0 24 24" aria-hidden="true">${HI[r]||HI['']}</svg>`
 function gSon(st,asc){
   const g=asc.filter(l=>l.att==='geldi'),l=g[g.length-1];if(!l)return'';const H=Object.values(exHist(st)),prev=g.slice(0,-1);
   const ex=(l.exs||[]).filter(e=>e.name||e.xid).map(e=>{const h=H.find(h=>h.items.some(i=>i.d===l.date&&(h.lib?h.lib.id===libOf(e)?.id:lc(h.name)===lc(e.name)))),b=h?h.items.filter(i=>i.d<l.date&&i.r).pop():null,t=!e.r?'':!b?'İlk kez işaretlendi':b.r==='zor'&&e.r!=='zor'?'Artık rahat':b.r!=='zor'&&e.r==='zor'?'Bu kez zorlandı':'';
-    return `<div class="sd"><div class="row"><b class="nmh grow">${esc(h?.name||e.name)}</b>${b&&b.r!==e.r&&e.r?`<span class="rt ${b.r}">${RTL[b.r]}</span><i>→</i>`:''}<span class="rt ${e.r||'x'}">${RTL[e.r]||'Çalışıldı'}</span></div>${t||e.note?`<p>${t?`<span class="small mute">${t}${e.note?': ':''}</span>`:''}${e.note?`<span class="nt">${esc(e.note)}</span>`:''}</p>`:''}</div>`}).join('');
+    return `<div class="sd"><div class="row"><b class="nmh grow">${esc(h?.name||e.name)}</b>${b&&b.r!==e.r&&e.r?`<span class="rt ${b.r}">${RTL[b.r]}</span><i>→</i>`:''}<button type="button" class="rt ${e.r||'x'}" data-act="deg" data-id="${esc(st.id)}" data-l="${esc(l.id)}">${RTL[e.r]||'Değerlendir'}</button></div>${t||e.note?`<p>${t?`<span class="small mute">${t}${e.note?': ':''}</span>`:''}${e.note?`<span class="nt">${esc(e.note)}</span>`:''}</p>`:''}</div>`}).join('');
   const sk=SK.map(([k,v])=>{const c=+l.sc?.[k]||0;if(!c)return'';const p=prev.map(x=>+x.sc?.[k]||0).filter(Boolean).pop(),d=p?c-p:0;return `<span>${v} ${d?`${p} → `:''}<b>${c}</b>${d?` <em class="${d>0?'up':'dn'}">${d>0?'+':''}${d}</em>`:''}</span>`}).join('');
   return `<div class="card cat c-rapor"><h3>Son ders</h3><p class="small mute" style="margin:0 0 4px">${esc(fD(l.date))}${prev.length?', önceki derslerle karşılaştırma':''}</p>${ex}${sk?`<div class="scs">${sk}</div>`:''}
   ${ex||sk?'':`<p class="small mute">Bu derste egzersiz ya da puan işaretlenmedi. İşaretlediğinizde değişim burada ve grafikte hemen görünür.</p><button type="button" class="btn" data-act="editL" data-id="${esc(l.id)}">Bu derse ekle</button>`}</div>`;
@@ -1660,15 +1686,15 @@ function gChart(st,asc,bars){
   return `<div class="card cat c-rapor"><h3>Gelişim grafiği</h3>${A.length?`<div class="seg" style="margin:2px 0 12px"><button type="button" class="tg" aria-pressed="${!wk}" data-act="gz" data-k="ders">Ders ders</button><button type="button" class="tg" aria-pressed="${wk}" data-act="gz" data-k="hafta">Hafta hafta</button></div>
    ${wk?`<div class="bars">${bars}</div><p class="small mute">Sütun: o haftanın ortalama puanı (5 üzerinden). Boş kutu: geldi ama puan girilmedi. Kesikli: gelmedi.</p>`:`${lc_('g',A,'Ortalama puan')}<p class="small mute">Her nokta bir ders: o derste verdiğiniz puanların ortalaması, 5 üzerinden. Ayrıntı için çizgiye dokunun.${A.length<2?' İkinci puanlı dersten sonra çizgi oluşur.':''}</p>`}
    ${mini?`<h4 class="gh">Becerilere göre</h4><p class="small mute" style="margin:0 0 6px">İlk puan → son puan</p><div class="mcs">${mini}</div>`:''}`
-  :`<p class="small mute">Ders kaydının sonundaki Puanlar bölümünde nefes, entonasyon, ritim gibi becerilere 1 ile 5 arası puan verin. Çizgi her dersten sonra kendiliğinden uzar.</p>`}</div>`;
+  :`<p class="small mute">Nefes, entonasyon, ritim gibi becerilere 1 ile 5 arası puan verin. Çizgi her dersten sonra kendiliğinden uzar.</p>`}<button type="button" class="btn" style="margin-top:6px" data-act="deg" data-id="${esc(st.id)}">Puan ver</button></div>`;
 }
 function gMap(st,asc){
   const H=Object.values(exHist(st)).filter(h=>h.items.length).sort((a,b)=>{const x=a.items[a.items.length-1].d,y=b.items[b.items.length-1].d;return x===y?a.name.localeCompare(b.name,'tr'):x<y?1:-1});if(!H.length)return'';
   const D=[...new Set(H.flatMap(h=>h.items.map(i=>i.d)))].sort(),all=S.hx===st.id,R=all?H:H.slice(0,10);
-  return `<div class="card cat c-ex"><h3>Egzersiz haritası</h3><div class="hl2">${RT.map(([k,v])=>`<span><i class="hc ${k}">${hi(k)}</i>${v}</span>`).join('')}</div>
+  return `<div class="card cat c-ex"><h3>Egzersiz haritası</h3><div class="hl2"><b>Renklerin anlamı</b>${RT.map(([k,v])=>`<span><i class="hc ${k}">${hi(k)}</i>${v}</span>`).join('')}</div>
   <div class="hm" tabindex="0" role="group" aria-label="Egzersizlerin derslere göre durumu"><table><thead><tr><th><span class="vh">Egzersiz</span></th>${D.map(d=>`<th scope="col">${pd(d).getDate()}<br>${AY[pd(d).getMonth()].slice(0,3)}</th>`).join('')}</tr></thead><tbody>
-  ${R.map(h=>`<tr><th scope="row">${esc(h.name)}</th>${D.map(d=>{const i=h.items.filter(x=>x.d===d).pop();return `<td>${i?`<button type="button" class="hc ${i.r||'x'}" data-act="hm" data-t="${esc(`${fD(d)}, ${h.name}: ${RTL[i.r]||'Çalışıldı'}${i.note?'. '+i.note:''}`)}" aria-label="${esc(`${dm(d)}, ${RTL[i.r]||'Çalışıldı'}`)}">${hi(i.r)}</button>`:''}</td>`}).join('')}</tr>`).join('')}</tbody></table></div>
-  <p class="small mute" id="hm-i" aria-live="polite">Bir kutuya dokunursanız o dersteki notunuz burada yazar.</p>${H.length>10?`<button type="button" class="btn sm" data-act="hx" data-k="${all?'':esc(st.id)}">${all?'Kısalt':`Bütün egzersizler (${H.length})`}</button>`:''}</div>`;
+  ${R.map(h=>`<tr><th scope="row">${esc(h.name)}</th>${D.map(d=>{const i=h.items.filter(x=>x.d===d).pop();return `<td>${i?`<button type="button" class="hc ${i.r||'x'}" data-act="hm" data-id="${esc(st.id)}" data-l="${esc(i.l)}" data-t="${esc(`${fD(d)}, ${h.name}: ${RTL[i.r]||'Çalışıldı'}${i.note?'. '+i.note:''}`)}" aria-label="${esc(`${dm(d)}, ${RTL[i.r]||'Çalışıldı'}`)}">${hi(i.r)}</button>`:''}</td>`}).join('')}</tr>`).join('')}</tbody></table></div>
+  <p class="small mute" id="hm-i" aria-live="polite">Bir kutuya dokunun: o dersteki notunuz burada yazar, isterseniz değiştirirsiniz.</p>${H.length>10?`<button type="button" class="btn sm" data-act="hx" data-k="${all?'':esc(st.id)}">${all?'Kısalt':`Bütün egzersizler (${H.length})`}</button>`:''}</div>`;
 }
 
 /* ---------- choosing exercises: any number, a new one at any time, different ones for each week ---------- */
@@ -1772,7 +1798,7 @@ dfm.addEventListener('keydown',e=>{if(e.key!=='Enter')return;if(e.target.id==='p
 dfm.addEventListener('change',e=>{if(e.target.id==='l-date')lPlan()});
 
 /* ---------- unfinished writing: a dialog closed or an app shut half way does not lose what was typed ---------- */
-const KD=['lesson','ex','st','plan','pay','end','song','stuck','hnote'],KP=['lesson','ex','st','plan','pay'];let dT=0;
+const KD=['deg','lesson','ex','st','plan','pay','end','song','stuck','hnote'],KP=['lesson','ex','st','plan','pay'];let dT=0;
 const dVals=()=>[...dfm.elements].map(e=>/checkbox|radio/.test(e.type)?e.checked:e.type==='file'?null:e.value);
 const dSer=()=>{const d=S.dlg;return d.kind==='lesson'?JSON.stringify(gatherLesson()):d.kind==='plan'?JSON.stringify([d.a.n,d.a.sel]):JSON.stringify(dVals())};
 const dSnap=()=>{const d=S.dlg;return d.kind==='lesson'?{kind:d.kind,a:{...d.a,draft:gatherLesson(),s0:d.s0}}:{kind:d.kind,a:d.a,v:d.kind==='plan'?null:dVals()}};
@@ -1794,6 +1820,28 @@ const blankL=l=>!l.worked&&!l.learned&&!l.extra&&!l.hw&&!(l.exs||[]).length&&!Ob
 function lDup(){const e=$('#l-dup'),a=S.dlg?.a;if(!e||S.dlg.kind!=='lesson')return;const d=$('#l-date').value,o=Object.values(S.le).find(l=>l.sid===a.sid&&l.date===d&&l.id!==a.id&&!blankL(l));e.hidden=!o;if(o)e.querySelector('button').dataset.id=o.id}
 dfm.addEventListener('change',e=>{if(e.target.id==='l-date')lDup()});
 dfm.addEventListener('click',e=>{const b=e.target.closest('[data-d=dupopen]'),l=b&&S.le[b.dataset.id];if(l){dWipe();openDlg('lesson',{sid:l.sid,id:l.id})}});
+
+/* ---------- rating a lesson straight from the progress report: exercises and skills in one window ---------- */
+const came=id=>lessonsOf(id).filter(l=>l.att==='geldi');
+function degDlg(a){
+  const st=S.st[a.sid];if(!st)return'';const ls=came(st.id),l=ls.find(x=>x.id===a.lid)||ls[0];if(!l)return'';a.lid=l.id;const ws=wStart(st),ex=(l.exs||[]).map((e,i)=>[e,i]).filter(([e])=>nm(e));
+  return `<h2>Dersi değerlendir</h2><p class="mute">${esc(st.name)}</p>
+  ${ls.length>1?`<label class="f"><span>Hangi ders?</span><select id="dg-l">${ls.slice(0,80).map(x=>`<option value="${esc(x.id)}"${x===l?' selected':''}>${esc(fD(x.date))} · ${wNo(x.date,ws)}. hafta</option>`).join('')}</select></label>`:`<p><b>${esc(fD(l.date))}</b> · ${wNo(l.date,ws)}. hafta</p>`}
+  <h3 class="ch c-ex">Egzersizler</h3>${ex.length?`<p class="small mute">Öğrenci bu derste her birini nasıl yaptı?</p>${ex.map(([e,i])=>`<div class="exr c-ex"><b class="nmh">${esc(nm(e))}</b>${seg('dr-'+i,RT,e.r||'','dr-'+i,'rts')}</div>`).join('')}`:'<p class="small mute">Bu derse henüz egzersiz yazılmamış.</p>'}
+  <div style="margin-bottom:14px"><button type="button" class="btn sm" data-d="degl">${ex.length?'Egzersiz ekle ya da not yaz':'+ Egzersiz ekle'}</button></div>
+  <h3 class="ch c-rapor">Puanlar</h3><p class="small mute">1 zayıf, 5 çok iyi. Verdiğiniz puanlar gelişim grafiğini çizer.</p>
+  ${SK.map(([k,lab])=>`<div class="sc"><span>${lab}</span>${seg('sc-'+k,[['','–'],['1','1'],['2','2'],['3','3'],['4','4'],['5','5']],String(l.sc?.[k]??''),'dg-'+k,'n')}</div>`).join('')}
+  ${acts('Kaydet')}`;
+}
+function degPut(a,fd){
+  const l=S.le[a.lid];if(!l)return false;const sc={};SK.forEach(([k])=>{const v=fd.get('sc-'+k);if(v)sc[k]=+v});
+  l.exs=(l.exs||[]).map((e,i)=>{const r=fd.get('dr-'+i);return r?{...e,r}:e});l.sc=sc;
+  put('lessons',l.id,JSON.parse(JSON.stringify({exs:l.exs,sc})));return true;
+}
+function degSave(a,fd){const y=degPut(a,fd);closeDlg();render(1);if(y)toast('Değerlendirme kaydedildi')}
+/* moving to another lesson inside the window keeps what was just marked */
+dfm.addEventListener('change',e=>{if(e.target.id!=='dg-l'||S.dlg?.kind!=='deg')return;const a=S.dlg.a,id=e.target.value;if(dChg()&&degPut(a,new FormData(dfm)))toast('Değerlendirme kaydedildi');openDlg('deg',{sid:a.sid,lid:id});render(1)});
+const degAc=d=>{if(!S.st[d.id])return;if(came(d.id).length)openDlg('deg',{sid:d.id,lid:d.l||''});else{openDlg('lesson',{sid:d.id});toast('Önce bir ders kaydı açın; egzersizleri ve puanları burada işaretleyin.',null,5000)}};
 
 /* ---------- views ---------- */
 function todays(){
@@ -2031,7 +2079,7 @@ function tProg(st,ls){
   const W=Object.keys(wk).map(Number).sort((x,y)=>y-x),nO=W.length>5?4:W.length,wh=n=>`<span class="wpill ${wcl(n)}">${n}. hafta</span><span class="mute">${esc(range(ws,n))}</span>`;
   const weeks=W.slice(0,nO).map(n=>`<section class="wsec"><h3 class="wk">${wh(n)}</h3>${wk[n].map(lcard).join('')}</section>`).join('')
    +(W.length>nO?`<h3>Daha eski haftalar</h3><p class="small mute" style="margin-top:0">Açmak istediğiniz haftaya dokunun.</p>`+W.slice(nO).map(n=>{const k=st.id+'-'+n;return `<details class="wd" data-wo="${esc(k)}"${S.wo[k]?' open':''}><summary>${wh(n)}</summary>${wk[n].map(lcard).join('')}</details>`}).join(''):'');
-  const btns=`<div class="xb" style="margin:0 0 14px"><button type="button" class="btn" data-act="ozet" data-id="${esc(st.id)}">Öğrenciye ya da veliye özet gönder</button></div>`;
+  const btns=`<div class="xb" style="margin:0 0 14px"><button type="button" class="btn pri" data-act="deg" data-id="${esc(st.id)}">Dersi değerlendir</button><button type="button" class="btn" data-act="ozet" data-id="${esc(st.id)}">Öğrenciye ya da veliye özet gönder</button></div>`;
   return top+btns+gSon(st,asc)+gChart(st,asc,bars)+gMap(st,asc)+journey+weeks;
 }
 
@@ -2041,7 +2089,7 @@ function tEx(st){
   if(!H.length&&!old.length)return planBox(st)+head+`<div class="card empty"><h3>Henüz egzersiz işaretlenmedi</h3><p>Bir ders kaydı açın, “Bu derste çalışılan egzersizler” bölümünden egzersizi seçip nasıl yaptığını işaretleyin.</p></div>`;
   const card=h=>{const lastNote=[...h.items].reverse().find(i=>i.note);
     return `<article class="card cat"><b class="nmh">${esc(h.name)}</b>
-    <div class="hist">${h.items.map(i=>`<span class="rt ${i.r||'x'}">${i.w}. hafta · ${RTL[i.r]||'Çalışıldı'}</span>`).join('<i>→</i>')}</div>
+    <div class="hist">${h.items.map(i=>`<button type="button" class="rt ${i.r||'x'}" data-act="deg" data-id="${esc(st.id)}" data-l="${esc(i.l)}">${i.w}. hafta · ${RTL[i.r]||'Değerlendir'}</button>`).join('<i>→</i>')}</div>
     ${lastNote?`<p><span class="small mute">Son notum (${esc(fDs(lastNote.d))}):</span> <span class="nt">${esc(lastNote.note)}</span></p>`:''}
     ${h.items.filter(i=>i.note).length>1?`<details><summary>Tüm notlar</summary>${h.items.filter(i=>i.note).map(i=>`<p class="small"><b>${i.w}. hafta:</b> ${esc(i.note)}</p>`).join('')}</details>`:''}
     ${h.lib?.how||hasNt(h.lib)?`<details><summary>Egzersiz nasıl yapılır</summary>${h.lib.how?`<p class="nt">${nl(h.lib.how)}</p>`:''}${exStave(h.lib)}${hasNt(h.lib)?`<div class="xb"><button type="button" class="btn sm" data-act="dinle" data-id="${esc(h.lib.id)}">${ic('play')}Dinle</button></div>`:''}</details>`:''}</article>`};
@@ -2121,6 +2169,7 @@ function gatherLesson(){
 }
 
 const DLG={
+ deg:degDlg,
  plan:planDlg,planc:plancDlg,
  ozet:ozetDlg,geri:geriDlg,
  col:colDlg,
@@ -2210,6 +2259,7 @@ const DLG={
 };
 
 const SAVE={
+ deg:degSave,
  plan:planSave,planc:plancSave,
  ozet:()=>closeDlg(),geri:geriSave,
  col:()=>closeDlg(),
@@ -2285,6 +2335,7 @@ function mark(sid,v){
   toast(`${st.name}: ${ATT[v]}`,()=>{if(was){const x=S.le[id];if(x){x.att=was;put('lessons',id,{att:was})}}else{delete S.le[id];del('lessons',id)}render(1)});
 }
 const ACT={
+ deg:degAc,
  plan:d=>openDlg('plan',{sid:d.id,w:+d.w||0}),
  planc:d=>openDlg('planc',{sid:d.id}),
  yedek:()=>backup(),
@@ -2292,7 +2343,7 @@ const ACT={
  ozet:d=>openDlg('ozet',{sid:d.id}),
  gz:d=>{S.gz=d.k;render(1)},
  hx:d=>{S.hx=d.k;render(1)},
- hm:(d,b)=>{app.querySelectorAll('.hm [aria-pressed]').forEach(x=>x.removeAttribute('aria-pressed'));b.setAttribute('aria-pressed','true');$('#hm-i').textContent=d.t},
+ hm:(d,b)=>{app.querySelectorAll('.hm [aria-pressed]').forEach(x=>x.removeAttribute('aria-pressed'));b.setAttribute('aria-pressed','true');const p=$('#hm-i'),c=document.createElement('button');p.textContent=d.t;c.type='button';c.className='btn sm';c.textContent='Değiştir';c.dataset.act='deg';c.dataset.id=d.id;c.dataset.l=d.l;p.append(c)},
  xc:d=>{S.xc=d.k;render(1)},
  newSt:()=>openDlg('st'),
  ed:d=>{const t=document.getElementById(d.id);if(!t)return;t.hidden=false;t.previousElementSibling.hidden=true;grow(t.parentNode.parentNode);t.focus();t.setSelectionRange(t.value.length,t.value.length);dirty=true},
@@ -2380,6 +2431,7 @@ for(const q of['.nav','.top'])$(q).addEventListener('click',e=>{const b=e.target
 dfm.addEventListener('submit',e=>{e.preventDefault();const k=S.dlg?.kind;if(k&&SAVE[k])SAVE[k](S.dlg.a,new FormData(dfm))});
 dfm.addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;const d=b.dataset.d,k=S.dlg?.kind;
   if(d==='cancel'){leave();closeDlg()}
+  else if(d==='degl'){const a=S.dlg.a;if(dChg())degPut(a,new FormData(dfm));openDlg('lesson',{id:a.lid,sid:a.sid})}
   else if(d==='ozimg')ozSend();
   else if(d==='ozcopy')ozCopy();
   else if(d==='del'&&DEL[k])DEL[k](S.dlg.a);

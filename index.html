@@ -834,7 +834,9 @@ function listen(c,key){
   },e=>{clearTimeout(tm);S.ok[key]=1;note('Kayıtlar yüklenemedi. Uygulamayı biraz sonra yeniden açın.');render()});
 }
 const loaded=()=>S.ok.st&&S.ok.le&&S.ok.ex&&S.ok.md&&S.ok.py&&S.ok.pg&&S.ok.se;
+let pT=0;
 function afterLoad(){
+  if(loaded()&&!pT&&Object.values(S.ex).some(hasNt))pT=setTimeout(()=>pia().catch(()=>{}),1200);
   if(loaded()&&S.rp){const r=S.rp;S.rp=null;openPage(r.m,r.st)}
   if(!loaded()||!S.restore)return;
   const r=S.restore;S.restore=null;
@@ -1336,7 +1338,8 @@ function vLook(){
    ${t[0]==='hf'?`<div class="f" style="margin:16px 0 0"><span class="lb">Kutu başlıkları</span><div class="seg"><button type="button" class="tg" aria-pressed="${o.pl!=='duz'}" data-act="pl" data-k="">Fosforlu kalemli</button><button type="button" class="tg" aria-pressed="${o.pl==='duz'}" data-act="pl" data-k="duz">Düz</button></div></div>`:''}</div>
   <h2>Renkler</h2><p class="mute" style="margin-top:0">Değiştirmek istediğiniz satıra dokunun.</p>
   ${CG.map(([g,a])=>`<div class="card"><h3>${g}</h3><div class="cls">${a.map(([k,l])=>`<button type="button" class="cl ${CLS(k)}" data-act="col" data-k="${k}"><i${GS[k]?` style="${GS[k]}"`:''}></i><span>${esc(l)}</span><u>Değiştir</u></button>`).join('')}</div></div>`).join('')}
-  <p><button type="button" class="btn" data-act="lookReset">Hepsini ilk haline getir</button></p>`;
+  <p><button type="button" class="btn" data-act="lookReset">Hepsini ilk haline getir</button></p>
+  <p class="small mute">Piyano sesi: <a href="https://archive.org/details/SalamanderGrandPianoV3" target="_blank" rel="noopener">Salamander Grand Piano</a>, Alexander Holm, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>. Notalar kısaltıldı ve ses düzeyleri dengelendi.</p>`;
 }
 const GS={ana:'background:var(--velvet);box-shadow:none',yazi:'background:var(--nc);box-shadow:none',zemin:'background:var(--bg);box-shadow:inset 0 0 0 1px var(--l2)'};
 const colDlg=a=>{const k=a.k,cur=(lookO().c||{})[k]||'',P=k==='zemin'?PALZ:PAL,own=cur&&!P.some(p=>p[0]===cur);
@@ -1413,21 +1416,53 @@ const exPorte=x=>{const pg=pagesOf('ex-'+x.id);return exStave(x,1)+(pg.length?`<
   +`<div class="xb">${hasNt(x)?`<button type="button" class="btn sm" data-act="dinle" data-id="${esc(x.id)}">${ic('play')}Dinle</button>`:''}<button type="button" class="btn sm" data-act="nota" data-id="${esc(x.id)}">${ic('note')}${hasNt(x)?'Porteyi düzenle':'Porteye yaz'}</button><button type="button" class="btn sm" data-act="exKalem" data-id="${esc(x.id)}">${ic('pen')}Kalemle yaz</button></div>`};
 
 /* ---------- porte: sound ---------- */
+/* a real grand piano: 24 recorded notes, every third key; the keys between them are tuned from the nearest one.
+   Recording: Salamander Grand Piano V3, Alexander Holm, CC BY 3.0 */
+const piaR=32000,piaK=27,piaN=24,piaS=5.4;let piaL=null,piaW=null;
+function pia(){
+  return piaW||(piaW=(async()=>{
+    const r=await fetch('piyano.mp3');if(!r.ok)throw Error('piyano '+r.status);const d=await r.arrayBuffer(),O=self.OfflineAudioContext||self.webkitOfflineAudioContext,c=new O(1,1,piaR);
+    const x=(await new Promise((ok,no)=>{const q=c.decodeAudioData(d,ok,no);q?.then?.(ok,no)})).getChannelData(0),L=[];
+    for(let k=0;k<piaN;k++){
+      /* phones cut the start of an mp3 differently, so each note is found by its own first sound */
+      const a=Math.round(k*piaS*piaR);let mx=0;for(let i=a;i<a+piaR&&i<x.length;i++){const v=Math.abs(x[i]);if(v>mx)mx=v}
+      let o=a;while(o<a+piaR*.4&&Math.abs(x[o])<mx*.03)o++;L.push(x.slice(Math.max(0,o-64),Math.min(x.length,o+piaR*5)));
+    }
+    if(L.some(l=>l.length<piaR))throw Error('piyano kısa');return piaL=L;
+  })().catch(e=>{piaW=null;throw e}));
+}
+const pKey=m=>{const k=Math.max(0,Math.min(piaN-1,Math.round((m-piaK)/3)));return[k,2**((m-piaK-3*k)/12)]};
+function piaMix(T,dur){
+  const n=Math.ceil(dur*piaR),x=new Float32Array(n);
+  for(const[m,t,len]of T){const[k,r]=pKey(m),s=piaL[k],a=Math.round(t*piaR),e=Math.round(len*piaR),z=Math.min(n-a,e+Math.round(.45*piaR),Math.floor((s.length-2)/r)),dk=Math.exp(-1/(.085*piaR));let g=1;
+    for(let i=0;i<z;i++){const p=i*r,j=p|0,f=p-j;if(i>e)g*=dk;x[a+i]+=g*(i<48?i/48:1)*(s[j]+(s[j+1]-s[j])*f)}}
+  return x;
+}
 /* "Dinle" is made into a real sound file and played like a video: on iPhone this is heard even with the silent switch on */
-let AU=null,PLY=null,AE=null;
+let AU=null,PLY=null,AE=null;const wavC=[];
 const loud=()=>{try{if(navigator.audioSession&&navigator.audioSession.type!=='playback')navigator.audioSession.type='playback'}catch(e){}};
+const piaB={};
+function pTone(m,t,len){
+  const[k,r]=pKey(m),b=piaB[k]||(piaB[k]=AU.createBuffer(1,piaL[k].length,piaR));if(!b.ok){b.getChannelData(0).set(piaL[k]);b.ok=1}
+  const g=AU.createGain(),o=AU.createBufferSource();o.buffer=b;o.playbackRate.value=r;o.connect(g);g.connect(AU.destination);g.gain.setValueAtTime(1.3,t);g.gain.setTargetAtTime(0,t+len,.085);o.start(t);o.stop(t+len+.6);return g;
+}
 function tone(m,t,len){
+  if(piaL)return pTone(m,t,len);
   const f=440*2**((m-69)/12),g=AU.createGain();g.connect(AU.destination);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.42,t+.015);g.gain.exponentialRampToValueAtTime(.16,t+Math.min(len*.6,.7));g.gain.setTargetAtTime(0,t+len,.045);
   [[1,'triangle',1],[2,'sine',.28],[3,'sine',.1]].forEach(([k,w,v])=>{const o=AU.createOscillator(),q=AU.createGain();o.type=w;o.frequency.value=f*k;q.gain.value=v;o.connect(q);q.connect(g);o.start(t);o.stop(t+len+.4)});return g;
 }
 const audio=()=>{try{loud();if(AU&&AU.state==='closed')AU=null;AU=AU||new(self.AudioContext||self.webkitAudioContext)();if(AU.state!=='running')AU.resume().catch(()=>{});return AU}catch(e){return null}};
-function wav(T,dur){
-  const R=22050,n=Math.ceil(dur*R),x=new Float32Array(n),W=2*Math.PI;
+function synth(T,dur){
+  const R=piaR,n=Math.ceil(dur*R),x=new Float32Array(n),W=2*Math.PI;
   for(const[m,t,len]of T){const f=440*2**((m-69)/12)/R,a=Math.round(t*R),d=Math.min(len*.6,.7),z=Math.min(n-a,Math.round((len+.3)*R)),k1=Math.log(.38)/Math.max(d-.015,.01);
     for(let i=0;i<z;i++){const s=i/R;let e=s<.015?s/.015:s<d?Math.exp(k1*(s-.015)):.38;if(s>len)e*=Math.exp((len-s)/.045);const p=f*i%1;x[a+i]+=e*(1-4*Math.abs(p-.5)+.28*Math.sin(W*2*f*i)+.1*Math.sin(W*3*f*i))}}
+  return x;
+}
+function wavOf(x){
+  const R=piaR,n=x.length;
   let mx=0;for(let i=0;i<n;i++){const v=Math.abs(x[i]);if(v>mx)mx=v}const g=mx?29500/mx:0,b=new ArrayBuffer(44+n*2),v=new DataView(b),s=(o,q)=>{for(let i=0;i<q.length;i++)v.setUint8(o+i,q.charCodeAt(i))};
   s(0,'RIFF');v.setUint32(4,36+n*2,true);s(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,R,true);v.setUint32(28,R*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);s(36,'data');v.setUint32(40,n*2,true);
-  new Int16Array(b,44).set(x.map(q=>q*g));return new Blob([b],{type:'audio/wav'});
+  const w=new Int16Array(b,44);for(let i=0;i<n;i++)w[i]=x[i]*g;return new Blob([b],{type:'audio/wav'});
 }
 const midi=(i,al,c)=>{const a=i.a||al[i.p]||'';return 12*(Math.floor(i.p/7)+1)+[0,2,4,5,7,9,11][i.p%7]+(a==='sh'?1:a==='fl'?-1:0)-(c==='sol8'?12:0)};
 function stopPlay(){if(!PLY)return;PLY.t.forEach(clearTimeout);PLY.g.forEach(g=>{try{g.gain.cancelScheduledValues(0);g.gain.setTargetAtTime(0,AU.currentTime,.02)}catch(e){}});if(AE)try{AE.pause()}catch(e){}if(PLY.u)URL.revokeObjectURL(PLY.u);document.querySelectorAll('.pl').forEach(e=>e.classList.remove('pl'));const f=PLY.end;PLY=null;f?.()}
@@ -1436,12 +1471,17 @@ function play(nt,root,end){
   nt.n.forEach((i,k)=>{if(i.k==='b'){al={};return}const L=beats(i)*q;if(i.k==='n'){if(i.a)al[i.p]=i.a;T.push([midi(i,al,nt.c),t,L*(i.s?.4:i.l?1.02:.9)])}M.push([k,t]);t+=L});
   const me=PLY={t:[],g:[],end,u:''};
   /* the lit note follows the sound, so it starts when the sound really starts */
-  const light=()=>{if(PLY!==me||me.on)return;me.on=1;for(const[k,s]of M)me.t.push(setTimeout(()=>{root()?.querySelectorAll('.pl').forEach(e=>e.classList.remove('pl'));root()?.querySelector(`g[data-i="${k}"]`)?.classList.add('pl')},s*1000));me.t.push(setTimeout(()=>{if(PLY===me)stopPlay()},(t+.3)*1000))};
+  const light=()=>{if(PLY!==me||me.on)return;me.on=1;for(const[k,s]of M)me.t.push(setTimeout(()=>{root()?.querySelectorAll('.pl').forEach(e=>e.classList.remove('pl'));root()?.querySelector(`g[data-i="${k}"]`)?.classList.add('pl')},s*1000));me.t.push(setTimeout(()=>{if(PLY===me)stopPlay()},(t+.5)*1000))};
   const old=()=>{if(PLY!==me||me.on)return;if(!audio()){stopPlay();return toast('Bu cihazda ses çalınamıyor.')}const T0=AU.currentTime+.04;T.forEach(([m,s,l])=>me.g.push(tone(m,T0+s,l)));light()};
+  const go=src=>{if(PLY!==me)return;AE.src=me.u=URL.createObjectURL(src);AE.onplaying=light;const r=AE.play();if(r)r.then(light,e=>{if(e?.name!=='AbortError'||PLY===me)old()})};
+  const file=()=>{const k=JSON.stringify(T)+!!piaL,c=wavC.find(w=>w[0]===k);if(c)return c[1];const b=wavOf((piaL?piaMix:synth)(T,t+.55));wavC.push([k,b]);if(wavC.length>6)wavC.shift();return b};
   loud();
   try{
-    AE=AE||new Audio();AE.preload='auto';AE.src=me.u=URL.createObjectURL(wav(T,t+.35));AE.onplaying=light;
-    const r=AE.play();if(r)r.then(light,e=>{if(e?.name!=='AbortError'||PLY===me)old()});
+    AE=AE||new Audio();AE.preload='auto';AE.onplaying=null;
+    if(piaL)return go(file());
+    /* the piano is still being prepared: open the sound inside this tap with silence, then play when it is ready */
+    AE.src=me.u=URL.createObjectURL(wavOf(new Float32Array(1600)));AE.play()?.catch?.(()=>{});const w=setTimeout(()=>{if(PLY===me)toast('Piyano sesi hazırlanıyor…')},400);
+    let f=0;const nx=()=>{if(f||PLY!==me)return;f=1;clearTimeout(w);try{URL.revokeObjectURL(me.u);go(file())}catch(e){old()}};pia().then(nx,nx);setTimeout(nx,9000);
   }catch(e){old()}
 }
 
@@ -1453,7 +1493,7 @@ const stR=d=>gl('r'+d,d<4?2.6:7,d<4?21:26,6.2);
 const btn=(k,h,l,on,dis)=>`<button type="button" class="tl" data-k="${k}"${on==null?'':` aria-pressed="${!!on}"`}${dis?' disabled':''}>${h}${l}</button>`;
 const miG=(k,y,s)=>`<svg class="mi" viewBox="0 0 26 26" aria-hidden="true">${gl(k,s?9.5:8,y,8)}</svg>`,dot=(a,b)=>`<svg class="mi" viewBox="0 0 26 26" aria-hidden="true">${headSvg(4,10,15,8)}<circle cx="${a}" cy="${b}" r="2" fill="currentColor"/></svg>`;
 const nTo=()=>N.sel??(N.nt.n.length?N.nt.n.length-1:null);
-function openNota(id){
+function openNota(id){pia().catch(()=>{});
   const x=S.ex[id];if(!x)return;stopPlay();Object.assign(N,{id,nt:ntOf(x),un:[],sel:null,ex:0,on:null,pan:null,lab:'',d:4,r:0});
   ndlg.innerHTML=`<div class="kb"><div class="grow"><h2>${esc(x.name)}</h2></div><button type="button" class="btn" data-k="play"></button><button type="button" class="btn pri" data-k="close">Bitti</button></div>
   <div class="nk"><label>Hece<input id="n-t" placeholder="Örn. mi" autocomplete="off" autocapitalize="none" maxlength="14"></label><button type="button" class="btn" data-k="clef"></button><button type="button" class="btn" data-k="tempo"></button></div>

@@ -5,9 +5,12 @@
 ## Yapı
 - `index.html`: bütün uygulama (stil, sayfalar, kayıt kuyruğu, porte, grafikler). Derleme yok, doğrudan düzenlenir.
 - `yerel.js`: kayıtları ve videoları cihazdaki IndexedDB'de (`vocalog`: `kayit`, `dosya`) tutar; paylaşım penceresi, iPhone kurulum sayfası ve "Yenile" bildirimi de burada.
-- `sw.js`: internetsiz açılış. **Her değişiklikten sonra `python3 gelistirme/surum.py` çalıştır**, yoksa telefonlar eski sürümde kalır.
+- `sw.js`: internetsiz açılış. **Her değişiklikten sonra `python3 gelistirme/surum.py` çalıştır**, yoksa telefonlar eski sürümde kalır. Betik, Ayarlar'da görünen sürüm numarasını da artırır. Telefon yalnızca değişen dosyaları indirir ve parmak izlerini denetler.
 - `piyano.mp3`: 24 gerçek piyano notası (MIDI 27'den başlayıp üçer yarım ses, her biri 5,4 sn'lik yuvada). Kaynak: Salamander Grand Piano V3, Alexander Holm, CC BY 3.0. Ayarlar'daki ad yazısı kalmalı.
 - `main` dalı GitHub Pages ile https://vocal0g.github.io/vocal0g/ adresinde açılır.
+
+## Sorun bildirilirse
+Önce Ayarlar'ın en altındaki **Sürüm** numarasını ve **Piyano sesi** satırını sor; telefon eski sürümde olabilir. Oradaki **Güncellemeyi denetle** kayıtlara dokunmaz.
 
 ## Değişmemesi gerekenler
 - Kayıtlar yalnızca kullananın cihazında. Bu depo herkese açık: öğrenci bilgisi, yedek dosyası ya da kişisel bilgi asla eklenmez.
@@ -19,4 +22,4 @@
 Kadife bordo ana renk, zarif eğik yazı, fosforlu kalem gibi başlıklar, her bölüme ve haftaya ayrı renk. Altın sarısı ve krem birlikte kullanılmaz. Logodaki gırtlak hiçbir yerde kesilmez. Sağlık bölümü yalnızca evet/hayır soruları.
 
 ## Deneme
-`apt-get install webkit2gtk-driver xvfb gstreamer1.0-plugins-good` (Safari ile aynı aile motor), sonra: `node gelistirme/test-puan-ses.js puan`, `node gelistirme/test-piyano.js a|b|c`, `node gelistirme/test-kayit.js kayit|video|yedek|kur` (sonuncusu Playwright ister).
+`apt-get install webkit2gtk-driver xvfb gstreamer1.0-plugins-good` (Safari ile aynı aile motor), sonra: `node gelistirme/test-puan-ses.js puan`, `node gelistirme/test-piyano.js a|b|c`, `node gelistirme/test-kayit.js kayit|video|yedek|kur` `node gelistirme/test-piyano-yedek.js ilk|hepsi`, `OLD=/eski/surum/ node gelistirme/test-guncelleme.js a|b` (son iki grup Playwright ister).

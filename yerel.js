@@ -5,7 +5,7 @@ const native=/^(capacitor|ionic):$/.test(location.protocol)||!!self.Capacitor?.i
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const app=native||navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 /* on iPhone and iPad the browser and the installed app keep separate records, so the browser only shows how to install */
-self.vocKur=IOS&&!app;self.vocApp=app;
+self.vocKur=IOS&&!app;self.vocApp=app;self.vocSurum=5;
 
 let D=null;
 const open=()=>D||(D=new Promise((ok,no)=>{
@@ -84,10 +84,22 @@ self.claude={use:async n=>{
 }};
 /* a new version is fetched quietly; the person decides when to switch to it */
 if(!native&&'serviceWorker'in navigator&&isSecureContext){
-  const sw=navigator.serviceWorker,had=!!sw.controller;let reg=null,at=0;
+  const sw=navigator.serviceWorker,had=!!sw.controller;let reg=null,at=0,used=0;for(const k of['pointerdown','keydown'])addEventListener(k,()=>{used=1},true);
   addEventListener('load',()=>sw.register('sw.js').then(r=>{reg=r;at=Date.now()}).catch(()=>{}));
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&reg&&Date.now()-at>6e5){at=Date.now();reg.update().catch(()=>{})}});
-  sw.addEventListener('controllerchange',()=>{if(!had||document.getElementById('yeni')||self.vocKur)return;const d=document.createElement('div'),b=document.createElement('button');d.id='yeni';d.setAttribute('role','status');d.textContent='Vocalog’un yeni hali hazır.';b.type='button';b.textContent='Yenile';b.onclick=()=>location.reload();d.append(b);document.body.append(d)});
+  /* "Güncelle" in the settings. Only the app's own files are fetched again; records are kept elsewhere and are not touched */
+  self.vocGuncelle=async()=>{
+    if(self.vocBekler){location.reload();return true}
+    if(!navigator.onLine)throw Error('internet yok');
+    self.vocYeni=1;const r=reg||await sw.getRegistration()||await sw.register('sw.js');await r.update();
+    const w=r.installing||r.waiting;if(!w){self.vocYeni=0;return false}
+    await new Promise((ok,no)=>{const t=setTimeout(()=>no(Error('süre')),90000),f=()=>{if(w.state==='activated'){clearTimeout(t);ok()}else if(w.state==='redundant'){clearTimeout(t);no(Error('indirilemedi'))}};w.addEventListener('statechange',f);f()});
+    location.reload();return true;
+  };
+  sw.addEventListener('controllerchange',()=>{if(had)self.vocBekler=1;if(!had||document.getElementById('yeni')||self.vocKur||self.vocYeni)return;
+    /* nothing touched yet: the new version simply opens */
+    if(!used&&!document.querySelector('dialog[open]')){location.reload();return}
+    const d=document.createElement('div'),b=document.createElement('button');d.id='yeni';d.setAttribute('role','status');d.textContent='Vocalog’un yeni hali hazır.';b.type='button';b.textContent='Yenile';b.onclick=()=>location.reload();d.append(b);document.body.append(d)});
 }
 })();
 /* in the iPhone browser: how to put Vocalog on the home screen */

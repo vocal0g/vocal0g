@@ -1328,7 +1328,9 @@ function logoTint(x){
     g.putImageData(d,0,0);im.src=c.toDataURL('image/png')};o.src=LG.src;
 }
 const fst=k=>`font:${FN[k][2]} ${FN[k][3]} ${Math.round(19*FN[k][4])}px/1.15 ${esc(FN[k][1])},Georgia,serif`.replace(/&quot;/g,"'");
-function vLook(){
+const piaSay=()=>piaL?'Gerçek piyano sesi hazır.':piaE?'Piyano sesi hazırlanamadı: '+esc(piaE)+'. Şimdilik yedek ses çalıyor.':'Piyano sesi hazırlanıyor…';
+const piaTell=()=>{const e=$('#pi-d');if(e)e.innerHTML=piaSay()};
+function vLook(){pia().then(piaTell,piaTell);
   const o=lookO(),t=FT.find(x=>x[0]===S.ft)||FT[0];fontLoad(FT.flatMap(x=>x[2]));
   return `${vYedek()}<h2>Görünüm</h2>
   <div class="pr"><div class="lh"><span class="nm">Mert Demir</span><span class="tm">17:00</span></div><span class="mute small">Bariton</span> <span class="wpill sm w2">3. hafta</span><div class="blk c-ogrendi"><h4>Öğrendikleri</h4><p>Tiz notalarda çeneyi bırakmayı öğrendi.</p></div><p class="small mute" style="margin:10px 0 0">Örnek. Seçtikleriniz burada ve bütün uygulamada hemen görünür.</p></div>
@@ -1339,6 +1341,8 @@ function vLook(){
   <h2>Renkler</h2><p class="mute" style="margin-top:0">Değiştirmek istediğiniz satıra dokunun.</p>
   ${CG.map(([g,a])=>`<div class="card"><h3>${g}</h3><div class="cls">${a.map(([k,l])=>`<button type="button" class="cl ${CLS(k)}" data-act="col" data-k="${k}"><i${GS[k]?` style="${GS[k]}"`:''}></i><span>${esc(l)}</span><u>Değiştir</u></button>`).join('')}</div></div>`).join('')}
   <p><button type="button" class="btn" data-act="lookReset">Hepsini ilk haline getir</button></p>
+  <h2>Piyano sesi</h2><div class="card"><p id="pi-d" style="margin-top:0" aria-live="polite">${piaSay()}</p><div class="xb"><button type="button" class="btn pri" data-act="pdene">Piyanoyu dene</button></div><p class="small mute" style="margin-bottom:0">Dört nota çalar: do, mi, sol, do.</p></div>
+  <h2>Uygulama</h2><div class="card"><p id="sr" style="margin-top:0" aria-live="polite">Sürüm <b>${self.vocSurum}</b></p>${self.vocGuncelle?'<button type="button" class="btn" data-act="gunc">Güncellemeyi denetle</button><p class="small mute" style="margin-bottom:0">İnternet gerekir. Öğrencileriniz ve notlarınız olduğu gibi kalır.</p>':''}</div>
   <p class="small mute">Piyano sesi: <a href="https://archive.org/details/SalamanderGrandPianoV3" target="_blank" rel="noopener">Salamander Grand Piano</a>, Alexander Holm, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>. Notalar kısaltıldı ve ses düzeyleri dengelendi.</p>`;
 }
 const GS={ana:'background:var(--velvet);box-shadow:none',yazi:'background:var(--nc);box-shadow:none',zemin:'background:var(--bg);box-shadow:inset 0 0 0 1px var(--l2)'};
@@ -1418,18 +1422,25 @@ const exPorte=x=>{const pg=pagesOf('ex-'+x.id);return exStave(x,1)+(pg.length?`<
 /* ---------- porte: sound ---------- */
 /* a real grand piano: 24 recorded notes, every third key; the keys between them are tuned from the nearest one.
    Recording: Salamander Grand Piano V3, Alexander Holm, CC BY 3.0 */
-const piaR=32000,piaK=27,piaN=24,piaS=5.4;let piaL=null,piaW=null;
+const piaK=27,piaN=24,piaS=5.4;let piaR=32000,piaL=null,piaW=null,piaE='';
 function pia(){
   return piaW||(piaW=(async()=>{
-    const r=await fetch('piyano.mp3');if(!r.ok)throw Error('piyano '+r.status);const d=await r.arrayBuffer(),O=self.OfflineAudioContext||self.webkitOfflineAudioContext,c=new O(1,1,piaR);
-    const x=(await new Promise((ok,no)=>{const q=c.decodeAudioData(d,ok,no);q?.then?.(ok,no)})).getChannelData(0),L=[];
+    let d;try{const r=await fetch('piyano.mp3');if(!r.ok)throw Error(r.status);d=await r.arrayBuffer()}catch(e){throw Error('dosya inmedi ('+(e?.message||e)+')')}
+    /* some phones refuse a low sample rate or an offline context, so more than one way is tried */
+    const O=self.OfflineAudioContext||self.webkitOfflineAudioContext,A=self.AudioContext||self.webkitAudioContext;let B=null,why='';
+    for(const mk of[()=>new O(1,1,32000),()=>new O(1,1,44100),()=>AU||new A()]){
+      let c;try{c=mk();B=await new Promise((ok,no)=>{const t=setTimeout(()=>no(Error('süre')),15000),z=f=>v=>{clearTimeout(t);f(v)},q=c.decodeAudioData(d.slice(0),z(ok),z(no));q?.then?.(z(ok),z(no))})}catch(e){why=String(e?.message||e?.name||e||'?')}
+      if(c&&c!==AU&&c.close)c.close().catch(()=>{});if(B)break;
+    }
+    if(!B)throw Error('ses açılamadı ('+why+')');
+    piaR=B.sampleRate;const x=B.getChannelData(0),L=[];
     for(let k=0;k<piaN;k++){
       /* phones cut the start of an mp3 differently, so each note is found by its own first sound */
       const a=Math.round(k*piaS*piaR);let mx=0;for(let i=a;i<a+piaR&&i<x.length;i++){const v=Math.abs(x[i]);if(v>mx)mx=v}
       let o=a;while(o<a+piaR*.4&&Math.abs(x[o])<mx*.03)o++;L.push(x.slice(Math.max(0,o-64),Math.min(x.length,o+piaR*5)));
     }
-    if(L.some(l=>l.length<piaR))throw Error('piyano kısa');return piaL=L;
-  })().catch(e=>{piaW=null;throw e}));
+    if(L.some(l=>l.length<piaR))throw Error('ses eksik');piaE='';return piaL=L;
+  })().catch(e=>{piaW=null;piaE=String(e?.message||e);throw e}));
 }
 const pKey=m=>{const k=Math.max(0,Math.min(piaN-1,Math.round((m-piaK)/3)));return[k,2**((m-piaK-3*k)/12)]};
 function piaMix(T,dur){
@@ -2375,6 +2386,8 @@ function mark(sid,v){
   toast(`${st.name}: ${ATT[v]}`,()=>{if(was){const x=S.le[id];if(x){x.att=was;put('lessons',id,{att:was})}}else{delete S.le[id];del('lessons',id)}render(1)});
 }
 const ACT={
+ gunc:async(d,b)=>{const s=t=>{const e=$('#sr');if(e)e.textContent=t};if(busy())return toast('Önce kayıtlar tamamlansın, biraz sonra yeniden deneyin.');b.disabled=true;s('Denetleniyor, uygulamayı kapatmayın…');try{if(!await self.vocGuncelle())s('Sürüm '+self.vocSurum+'. En yeni sürümdesiniz.')}catch(e){self.vocYeni=0;s('Güncelleme alınamadı. İnternetinizi kontrol edip yeniden deneyin. (Sürüm '+self.vocSurum+')')}b.disabled=false},
+ pdene:(d,b)=>{if(PLY)return stopPlay();play({c:'sol',v:100,n:[28,30,32,35].map((p,i)=>({k:'n',p,d:i<3?4:2}))},()=>null,()=>{b.textContent='Piyanoyu dene';piaTell()});if(PLY)b.textContent='Durdur'},
  deg:degAc,
  plan:d=>openDlg('plan',{sid:d.id,w:+d.w||0}),
  planc:d=>openDlg('planc',{sid:d.id}),
